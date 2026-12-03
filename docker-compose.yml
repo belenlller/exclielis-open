@@ -1,0 +1,66 @@
+version: '3.8'
+services:
+  mariadb:
+    image: 'mariadb:11.8'
+    container_name: 'lis-mariadb'
+    ports:
+      - '3316:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: 'root'
+      MYSQL_DATABASE: 'lis'
+      MYSQL_USER: 'lis_user'
+      MYSQL_PASSWORD: 'lis_password'
+      MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+    volumes:
+      - 'lis-mariadb:/var/lib/mysql'
+    networks:
+      - lis-network
+    healthcheck:
+      test: ["CMD", "healthcheck-sh", "--connect", "--innodb_initialized"]
+      timeout: 20s
+      retries: 10
+
+  redis:
+    image: 'redis:alpine'
+    container_name: 'lis-redis'
+    ports:
+      - '6389:6379'
+    volumes:
+      - 'lis-redis:/data'
+    networks:
+      - lis-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      timeout: 10s
+      retries: 5
+
+  # Meilisearch (búsqueda) — sólo desarrollo local. En prod va autohospedado en red
+  # privada (PHI), no este contenedor. Puerto 7700.
+  meilisearch:
+    image: 'getmeili/meilisearch:v1.10'
+    container_name: 'lis-meilisearch'
+    ports:
+      - '7701:7700'
+    environment:
+      MEILI_MASTER_KEY: 'lis_meili_dev_key'
+      MEILI_ENV: 'development'
+    volumes:
+      - 'lis-meili:/meili_data'
+    networks:
+      - lis-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7700/health"]
+      timeout: 10s
+      retries: 5
+
+volumes:
+  lis-mariadb:
+    driver: local
+  lis-redis:
+    driver: local
+  lis-meili:
+    driver: local
+
+networks:
+  lis-network:
+    driver: bridge
